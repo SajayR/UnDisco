@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside Disco103: Real Weights vs 4 Lines of Math</title>
+<meta name="description" content="Interactive interpretability lab comparing DeepMind's Disco103 policy-target network (328,403 weights live in-browser) against a 14-constant formula.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 13 8 8 14 3' fill='none' stroke='%23D45D35' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<a class="skip" href="#lab">Skip to the lab</a>
+
+<header class="wrap top">
+  <div class="topbar">
+    <div class="head-copy">
+      <p class="kicker">DISCO103 &middot; LIVE WEIGHT EXPLORER</p>
+      <h1>Inside Disco103: Real Weights vs 4 Lines of Math</h1>
+    </div>
+    <button id="theme" class="btn quiet theme-btn" type="button" aria-label="Switch color theme"><svg class="ico ico-sun" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="8" r="2.7" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><svg class="ico ico-moon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13.3 9.7A5.6 5.6 0 0 1 6.3 2.7a5.7 5.7 0 1 0 7 7Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span id="theme-lbl">Dark mode</span></button>
+  </div>
+  <p class="lead">DeepMind's Disco103 (<em>Nature</em> 2025) is a learned reinforcement-learning update rule with 754,778 weights, of which <strong id="net-w">328,403</strong> compute the policy target and run live in this browser. Probe the real network alongside our <strong>14-constant</strong> policy-target formula on logged agent states and a live gridworld.</p>
+</header>
+
+<main class="wrap" id="lab">
+<noscript><p class="card">This lab runs DeepMind's network and formula directly in JavaScript and requires JavaScript enabled.</p></noscript>
+
+<nav class="tabs" role="tablist" aria-label="Disco103 interpretability experiments">
+  <button class="tab" role="tab" id="tab-inputs" aria-controls="panel-inputs" aria-selected="true" tabindex="0" data-tab="inputs"><span class="tnum">1</span><span>What it listens to</span></button>
+  <button class="tab" role="tab" id="tab-bar" aria-controls="panel-bar" aria-selected="false" tabindex="-1" data-tab="bar"><span class="tnum">2</span><span>The moving bar</span></button>
+  <button class="tab" role="tab" id="tab-stall" aria-controls="panel-stall" aria-selected="false" tabindex="-1" data-tab="stall"><span class="tnum">3</span><span>The early stall</span></button>
+</nav>
+
+<section id="panel-inputs" class="panel" role="tabpanel" aria-labelledby="tab-inputs">
+  <p class="insight">Drag the sampled return and DeepMind's network barely moves; drag the critic <i>Q</i> or memory <i>g</i> and it snaps.</p>
+  <div class="card">
+    <fieldset class="chips" id="states1"><legend>Logged state</legend></fieldset>
+    <p class="meta" id="about1"></p>
+    <div class="two">
+      <div class="ctrl">
+        <fieldset class="seg" id="acts"><legend>Action under test</legend></fieldset>
+        <div id="sliders1"></div>
+        <div class="ctrl-foot">
+          <button class="btn primary" id="demo1" type="button" aria-pressed="false">&#9654; Auto-demo</button>
+          <button class="btn" id="reset1" type="button">Reset to logged state</button>
+        </div>
+      </div>
+      <div class="watch">
+        <div class="watch-head">
+          <h2>Target policy distribution</h2>
+          <ul class="legend"><li><i class="k net"></i>Real network</li><li><i class="k rule"></i>Formula</li><li><i class="k ghost"></i>Logged</li><li><i class="k now"></i>Current &pi;</li></ul>
+        </div>
+        <div id="bars" class="bars"></div>
+        <dl class="tiles">
+          <div><dt><i class="k net"></i><span>Real network moved</span></dt><dd id="tv-net">0.0%</dd></div>
+          <div><dt><i class="k rule"></i><span>Formula moved</span></dt><dd id="tv-rule">0.0%</dd></div>
+        </dl>
+        <p class="note">Total variation distance from the logged target.</p>
+      </div>
+    </div>
+  </div>
+  <p class="takeaway takeaway-rule" id="takeaway1"></p>
+</section>
+
+<section id="panel-bar" class="panel" role="tabpanel" aria-labelledby="tab-bar" hidden>
+  <p class="insight">Slide state value <i>V(s)</i> and watch the asymmetric threshold move right—pushing actions below the bar down ~3&times; harder than above.</p>
+  <div class="card">
+    <fieldset class="chips" id="states2"><legend>Logged state</legend></fieldset>
+    <p class="meta" id="about2"></p>
+    <div class="ctl2">
+      <div id="sliders2"></div>
+      <button class="btn" id="reset2" type="button">Reset</button>
+    </div>
+    <ul class="legend"><li><i class="k line rule"></i>Formula hinge</li><li><i class="k line bar-k"></i>Moving bar</li><li><i class="k dot net"></i>Real network (this state's actions)</li><li><i class="k dots net"></i><span>Real network (swept <i>g</i> trace)</span></li></ul>
+    <div class="plot" id="plot2"></div>
+    <div class="pstrip" id="policy2">
+      <div class="pstrip-head">
+        <div class="pstrip-left">
+          <span class="pstrip-title">Target policy</span>
+          <span class="pstrip-key"><i class="k net"></i>Net <i class="k rule"></i>Formula</span>
+        </div>
+        <div class="pstrip-stats">
+          <span class="pstat">Entropy <b id="p2-h">0.00</b> <span id="p2-hd" class="pdelta">(logged)</span></span>
+          <span class="pstat-sep" aria-hidden="true">&middot;</span>
+          <span class="pstat">Top <b id="p2-top">0%</b></span>
+        </div>
+      </div>
+      <div class="pstrip-bars" id="p2-bars"></div>
+    </div>
+    <dl class="tiles">
+      <div><dt>Bar sits at</dt><dd id="bend">0.00</dd></div>
+      <div><dt>Formula KL error <span class="hint">(0 = exact, 1 = no-op)</span></dt><dd id="klr">0.00</dd></div>
+    </dl>
+    <details class="formula">
+      <summary>Show the 4-line formula &amp; constants</summary>
+<pre tabindex="0" aria-label="The 4-line policy-target formula">score(a) = softplus<sub>0.2</sub>(k + a·(π + π<sub>t</sub>) + m·μ + d·(g + g<sub>t</sub>) + b·(adv − mean adv) + q·slog Q)
+good(s)  = v·slog V + ζ·E<sub>π</sub>[g + g<sub>t</sub>]         good̄[t] = ¾ good[t] + ¼ good̄[t+1]
+bar(s)   = K·sigmoid(g<sub>0</sub> + good̄ + e·2<sup>−(steps left)</sup> + c<sub>1</sub>·(max adv − min adv) + c<sub>2</sub>·(g + g<sub>t</sub>)(a<sub>taken</sub>))
+logit(a) = 0.8·score(a) − G·hinge(bar(s) − score(a))         target = softmax(logit)</pre>
+      <p id="consts" class="note"></p>
+      <p class="note"><code>adv = (Q − V) / σ</code> (normalized by the running SD of sampled advantage); <code>slog(x) = sign(x)·log(1 + |x|)</code>; <code>π</code>, <code>π<sub>t</sub></code>, <code>μ</code> are the online, target, and behavior policies. The sampled return does not appear.</p>
+    </details>
+  </div>
+  <p class="takeaway takeaway-pg" id="takeaway2"></p>
+</section>
+
+<section id="panel-stall" class="panel" role="tabpanel" aria-labelledby="tab-stall" hidden>
+  <p class="insight">Because Disco103 ignores direct returns, a flat early critic keeps policy targets near uniform and training stalls. Flipping on one line of standard policy gradient breaks the deadlock.</p>
+  <pre class="code" tabindex="0" aria-label="One-line policy gradient repair">loss = loss − min(1, π(a) / μ(a)) · A_return · log π(a)</pre>
+  <div class="card" id="toycard">
+    <div class="ctl3">
+      <label class="switch"><input type="checkbox" id="pg" role="switch"><span class="knob" aria-hidden="true"></span><span>1-line PG: <b id="pg-state">off</b></span></label>
+      <fieldset class="seg" id="speed"><legend>Critic &amp; <i>g</i> speed</legend></fieldset>
+      <div class="btns"><button class="btn" id="run" type="button">Pause</button><button class="btn" id="restart" type="button">Restart</button></div>
+    </div>
+    <div class="toy">
+      <div class="grid-col">
+        <div id="grid"></div>
+        <p class="note grid-cap">Policy rays per cell (longer = higher probability).</p>
+      </div>
+      <div class="plot-col">
+        <ul class="legend"><li><i class="k line rule"></i>This run</li><li><i class="k line ghost-ref"></i>No PG reference</li><li><i class="k line prev"></i>Previous run</li></ul>
+        <div class="plot" id="plot4"></div>
+      </div>
+    </div>
+    <dl class="tiles three">
+      <div><dt>Updates</dt><dd id="t-upd">0</dd></div>
+      <div><dt>Critic spread <span class="hint">(max − min, SDs)</span></dt><dd id="t-gap">0.00</dd></div>
+      <div><dt>Target pull <span class="hint">(TV from uniform)</span></dt><dd id="t-pull">0.0%</dd></div>
+    </dl>
+  </div>
+  <p class="takeaway takeaway-pg" id="takeaway3">Live tabular <b>5&times;5 grid</b> running the 14-constant formula and Retrace critic in-browser. Slow critic stalls until <b>~1,000 updates</b> without the PG line; fast critic needs no repair.</p>
+</section>
+</main>
+
+<footer class="wrap">
+  <p><strong>Scope:</strong> runs the policy-target path only (<span id="foot-w">328,403</span> of 754,778 weights), with scalar <i>y</i>/<i>z</i> read-outs and slow lifetime state frozen at logged values; sliders apply single-input counterfactuals.</p>
+  <p><strong>Attribution:</strong> Disco103 weights &copy; 2025 Google LLC from <a href="https://github.com/google-deepmind/disco_rl">google-deepmind/disco_rl</a> (Oh et al., <em>Nature</em> 2025, <a href="https://doi.org/10.1038/s41586-025-09761-x">doi:10.1038/s41586-025-09761-x</a>); code under <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a> and other materials under <a href="https://creativecommons.org/licenses/by/4.0/legalcode">CC BY 4.0</a>, provided &ldquo;as is&rdquo;. Ported to JS here (policy-target path only, summing two additive weight blocks). Not an official Google product and not endorsed by Google.</p>
+  <p>Runs 100% offline with zero network requests. Verify JS parity against Python with <code>node demo/check.mjs</code>.</p>
+</footer>
+
+<div id="tip" role="tooltip" hidden></div>
+<script id="data" type="application/json">{"DATA":0}</script>
+<script id="engine">/*ENGINE*/</script>
+<script id="toy-code">/*TOY*/</script>
+<script id="ui">/*UI*/</script>
+</body>
+</html>
